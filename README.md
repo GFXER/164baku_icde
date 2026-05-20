@@ -48,5 +48,3 @@ Once the servers are spinning, open your web browser and navigate to:
 
 You will see the live UI rendering the predictive hype cycles, regional demand heatmaps, and the SHAP Explainable AI panel.
 
-## 📚 Academic Documentation
-If you are preparing for your thesis defense, navigate to the `docs/academic/` folder. It contains the complete theoretical framework, architectural mapping, and your final defense presentation script.
