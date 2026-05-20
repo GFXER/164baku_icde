@@ -1,0 +1,150 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model EventLog {
+  id           String   @id @default(uuid())
+  aggregateId  String   // e.g. User ID, Product ID, System
+  eventType    String   // e.g. ITEM_VIEWED, ORDER_CREATED, SIMULATION_RUN
+  payload      Json     // Flexible JSON payload for the event data
+  createdAt    DateTime @default(now())
+
+  @@index([aggregateId])
+  @@index([eventType])
+  @@index([createdAt])
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  role         String   @default("USER") // ADMIN, USER
+  customerLTV  Float    @default(0.0)    // Lifetime Value (Financial Engine)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+model Product {
+  id           String   @id @default(uuid())
+  name         String
+  type         String   // RIM, DECAL, BODYKIT, APPAREL, CUSTOM_CAR, MYSTERY_BOX
+  status       String   @default("DRAFT") // DRAFT, ACTIVE, ARCHIVED
+  basePrice    Float
+  cogs         Float    @default(0.0)    // Cost of Goods Sold (Financial Engine)
+  margin       Float    @default(0.0)    // Target Profit Margin (Financial Engine)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  variants     ProductVariant[]
+}
+
+model ProductVariant {
+  id           String   @id @default(uuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  color        String?
+  size         String?
+  material     String?
+  sku          String   @unique
+  inventory    Inventory?
+  orderItems   OrderItem[]
+  productionJobs ProductionJob[]
+}
+
+model Inventory {
+  id             String         @id @default(uuid())
+  variantId      String         @unique
+  variant        ProductVariant @relation(fields: [variantId], references: [id])
+  quantity       Int            @default(0)
+  restockUrgency Float          @default(0.0) // AI computed
+  location       String?
+  updatedAt      DateTime       @updatedAt
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
+  totalAmount    Float
+  status         String      @default("PENDING") // PENDING, PAID, SHIPPED, DELIVERED
+  shippingAddress Json?
+  trackingStatus String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  items          OrderItem[]
+}
+
+model OrderItem {
+  id         String         @id @default(uuid())
+  orderId    String
+  order      Order          @relation(fields: [orderId], references: [id])
+  variantId  String
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+  quantity   Int
+  price      Float
+}
+
+model ProductionJob {
+  id            String         @id @default(uuid())
+  variantId     String
+  variant       ProductVariant @relation(fields: [variantId], references: [id])
+  status        String         @default("QUEUED") // QUEUED, PRINTING, QC, COMPLETED, FAILED
+  materialUsed  Float?
+  timeTaken     Int?           // in seconds
+  failureReason String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+// KPI tracking for Admin Dashboard
+model KPI {
+  id                 String   @id @default(uuid())
+  timestamp          DateTime @default(now())
+  inventoryTurnover  Float
+  deadStockPct       Float
+  prodEfficiency     Float
+  logisticsDelay     Float
+  aiAccuracy         Float
+}
+
+// ACADEMIC DEFENSE: Prediction & Feedback Loop Tracking
+model PredictionLog {
+  id              String   @id @default(uuid())
+  aggregateId     String   // The ID of what was predicted (e.g. Drop Campaign ID)
+  predictionType  String   // e.g. REVENUE_FORECAST, STOCKOUT_PROB
+  predictedValue  Float
+  actualValue     Float?
+  errorMargin     Float?   // Absolute Percentage Error (MAPE component)
+  modelVersionId  String?
+  featuresUsed    Json?    // Snapshot of the engineered features at prediction time
+  shapValues      Json?    // SHAP explanation snapshot
+  createdAt       DateTime @default(now())
+  evaluatedAt     DateTime?
+}
+
+model ModelVersion {
+  id           String   @id @default(uuid())
+  name         String
+  version      Int      @default(1)
+  accuracy     Float?   // Historical accuracy
+  isRetrained  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+// THE FORMAL AUDIT TRACE
+model DecisionAuditLog {
+  id              String   @id @default(uuid())
+  aggregateId     String   // e.g., Drop Campaign ID
+  inputSnapshot   Json     // What the system knew at the time
+  modelVersion    String   // e.g., "v1.2.0"
+  recommendation  String
+  confidenceScore Float
+  riskScore       Float
+  explanation     Json     // SHAP summary
+  scenarioSummary Json     // Digital twin summary
+  createdAt       DateTime @default(now())
+}

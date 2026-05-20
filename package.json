@@ -1,0 +1,14 @@
+{
+  "name": "164baku-icde",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend-core",
+    "worker-service"
+  ],
+  "dependencies": {
+    "@types/three": "^0.184.1",
+    "three": "^0.184.0"
+  }
+}
